@@ -28,8 +28,9 @@ const s = stylex.create({
   right: { display: "flex", gap: 6, alignItems: "center" },
   iconButton: { width: 44, height: 44, minWidth: 44, borderRadius: 12 },
   mobileTabs: { display: { default: "none", "@media (max-width: 900px)": "flex" }, position: "fixed", zIndex: 35, inset: "auto 8px calc(8px + env(safe-area-inset-bottom, 0px))", justifyContent: "space-around", alignItems: "stretch", gap: 2, padding: 4, borderRadius: 14, border: `1px solid ${tokens.separator}`, backgroundColor: tokens.backgroundGroupedPrimary, boxShadow: "0 8px 28px rgba(0,0,0,.16)" },
-  mobileTab: { display: "flex", flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minWidth: 44, minHeight: 48, padding: "4px 2px", border: "none", borderRadius: 10, background: "none", color: tokens.labelSecondary, fontSize: 10, lineHeight: 1.15, cursor: "pointer" },
-  mobileTabOn: { backgroundColor: tokens.fillSecondary, color: tokens.labelPrimary },
+  mobilePillMark: { position: "absolute", zIndex: 0, top: 4, bottom: 4, left: 4, borderRadius: 10, backgroundColor: tokens.fillSecondary, transition: "transform 320ms cubic-bezier(.2,.7,.2,1), width 320ms cubic-bezier(.2,.7,.2,1), opacity 180ms", pointerEvents: "none" },
+  mobileTab: { position: "relative", zIndex: 1, display: "flex", flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, minWidth: 44, minHeight: 48, padding: "4px 2px", border: "none", borderRadius: 10, background: "none", color: tokens.labelSecondary, fontSize: 10, lineHeight: 1.15, cursor: "pointer" },
+  mobileTabOn: { color: tokens.labelPrimary },
   menu: { maxHeight: { default: "calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))", "@media (max-width: 900px)": "calc(100dvh - 80px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))" }, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", minWidth: "min(230px, calc(100vw - 24px))", maxWidth: "calc(100vw - 24px)" },
   pageHead: { paddingTop: { default: 64, "@media (max-width: 560px)": 48 }, paddingBottom: 8 },
   ic: { display: "inline-flex", marginRight: 10, verticalAlign: "middle", opacity: 0.85 },
@@ -43,16 +44,26 @@ const s = stylex.create({
 
 export function Navbar({ route, dark, themeMode, reducedMotion, onToggle, onMotionToggle }: { route: string; dark: boolean; themeMode: "light" | "dark" | "system"; reducedMotion: boolean; onToggle: () => void; onMotionToggle: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const mobileRef = useRef<HTMLElement>(null);
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const [mobilePill, setMobilePill] = useState<{ x: number; w: number } | null>(null);
   useLayoutEffect(() => {
     const measure = () => {
       const active = ref.current?.querySelector<HTMLElement>(`[data-route="${route}"]`);
+      const mobileActive = mobileRef.current?.querySelector<HTMLElement>(`[data-mobile-route="${route}"]`);
       setPill(active ? { x: active.offsetLeft, w: active.offsetWidth } : null);
+      setMobilePill(mobileActive ? { x: mobileActive.offsetLeft, w: mobileActive.offsetWidth } : null);
     };
     measure();
+    const resizeObserver = new ResizeObserver(measure);
+    if (ref.current) resizeObserver.observe(ref.current);
+    if (mobileRef.current) resizeObserver.observe(mobileRef.current);
     addEventListener("resize", measure);
     document.fonts?.ready.then(measure);
-    return () => removeEventListener("resize", measure);
+    return () => {
+      resizeObserver.disconnect();
+      removeEventListener("resize", measure);
+    };
   }, [route]);
 
   return (
@@ -90,9 +101,10 @@ export function Navbar({ route, dark, themeMode, reducedMotion, onToggle, onMoti
             </Menu.Root>
           </div>
         </Toolbar>
-        <nav aria-label="Mobile navigation" {...stylex.props(s.mobileTabs)}>
+        <nav ref={mobileRef} aria-label="Mobile navigation" {...stylex.props(s.mobileTabs)}>
+          <span {...stylex.props(s.mobilePillMark)} style={{ width: mobilePill?.w ?? 0, transform: `translateX(${mobilePill?.x ?? 0}px)`, opacity: mobilePill ? 1 : 0 }} aria-hidden="true" />
           {PRIMARY.filter(([id]) => ["home", "projects", "art", "collaborate", "contact"].includes(id)).map(([id, label, Ic]) => (
-            <button key={id} type="button" {...sx("press", s.mobileTab, route === id && s.mobileTabOn)} aria-current={route === id ? "page" : undefined} onClick={() => go(id)}>
+            <button key={id} type="button" data-mobile-route={id} {...sx("press", s.mobileTab, route === id && s.mobileTabOn)} aria-current={route === id ? "page" : undefined} onClick={() => go(id)}>
               <Ic size={18} /><span>{label}</span>
             </button>
           ))}
